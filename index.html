@@ -1,0 +1,1487 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>栄冠イレブン</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --panel-bg: rgba(30, 41, 59, 0.8);
+            --primary: #10b981; /* Emerald */
+            --secondary: #3b82f6; /* Blue */
+            --accent: #f59e0b; /* Amber */
+            --danger: #ef4444; /* Red */
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --border-color: rgba(255, 255, 255, 0.1);
+            --glass-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+            --font-family: 'Inter', 'Noto Sans JP', sans-serif;
+        }
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        body {
+            font-family: var(--font-family);
+            background: radial-gradient(circle at center, #1e293b 0%, #020617 100%);
+            color: var(--text-main);
+            overflow: hidden; /* Prevent body scroll, handle inside panels */
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            font-size: 14px;
+        }
+        /* Utilities */
+        .hidden { display: none !important; }
+        .glass-panel {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            box-shadow: var(--glass-shadow);
+        }
+        .btn {
+            background: linear-gradient(135deg, var(--primary), #059669);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 8px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, filter 0.2s;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+        }
+        .btn:hover {
+            filter: brightness(1.1);
+            transform: translateY(-1px);
+        }
+        .btn:active {
+            transform: translateY(1px);
+        }
+        .btn-secondary { background: linear-gradient(135deg, var(--secondary), #2563eb); }
+        .btn-danger { background: linear-gradient(135deg, var(--danger), #dc2626); }
+        
+        /* Screens */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            display: flex;
+            flex-direction: column;
+            z-index: 10;
+        }
+        /* --- Title Screen --- */
+        #title-screen {
+            align-items: center;
+            justify-content: center;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><rect width="100%" height="100%" fill="%230f172a"/><circle cx="50%" cy="50%" r="40%" stroke="%231e293b" stroke-width="2" fill="none"/></svg>') center/cover;
+            z-index: 100;
+        }
+        .title-logo {
+            font-size: 4rem;
+            font-weight: 900;
+            color: transparent;
+            background: linear-gradient(to right, #10b981, #3b82f6);
+            -webkit-background-clip: text;
+            background-clip: text;
+            margin-bottom: 2rem;
+            text-shadow: 0 4px 20px rgba(16, 185, 129, 0.4);
+            letter-spacing: 0.1em;
+        }
+        .title-menu { display: flex; flex-direction: column; gap: 1rem; width: 300px; }
+        .title-menu .btn { padding: 1rem; font-size: 1.2rem; }
+        /* --- Setup Screen --- */
+        #setup-screen { justify-content: center; align-items: center; z-index: 90; background: rgba(0,0,0,0.8); backdrop-filter: blur(10px); }
+        .setup-box { width: 400px; padding: 2rem; display: flex; flex-direction: column; gap: 1.5rem; }
+        .setup-box h2 { text-align: center; margin-bottom: 1rem; }
+        .form-group { display: flex; flex-direction: column; gap: 0.5rem; }
+        .form-group input, .form-group select {
+            padding: 0.8rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: rgba(0,0,0,0.3);
+            color: white;
+            font-size: 1rem;
+        }
+        /* --- Main UI --- */
+        #main-screen { padding: 10px; gap: 10px; display: flex; flex-direction: column; }
+        
+        /* Top Bar */
+        .top-bar { height: 60px; display: flex; justify-content: space-between; align-items: center; padding: 0 20px; }
+        .info-col { display: flex; flex-direction: column; }
+        .date-display { font-size: 1.5rem; font-weight: bold; color: var(--accent); }
+        .school-info { font-size: 1.2rem; font-weight: bold; }
+        .rep-badge {
+            background: #333; padding: 2px 8px; border-radius: 12px; font-size: 0.8rem;
+            margin-left: 10px; color: gold; border: 1px solid gold;
+        }
+        
+        /* Middle Section: Board + Logs */
+        .middle-section { display: flex; flex: 1; gap: 10px; min-height: 0; }
+        
+        /* Board */
+        .board-container {
+            flex: 3; display: flex; flex-direction: column; padding: 15px; position: relative; overflow: hidden;
+        }
+        .board-track {
+            display: flex; gap: 10px; align-items: center; height: 120px;
+            overflow-x: auto; padding-bottom: 10px;
+            /* Scrollbar hiding for webkit */
+            -ms-overflow-style: none; scrollbar-width: none;
+        }
+        .board-track::-webkit-scrollbar { display: none; }
+        
+        .square {
+            min-width: 80px; height: 80px; border-radius: 12px; flex-shrink: 0;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            position: relative; box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            border: 2px solid rgba(255,255,255,0.2);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .square.active { transform: scale(1.15); border-color: var(--accent); box-shadow: 0 0 15px rgba(245, 158, 11, 0.5); z-index: 2; }
+        .square.past { opacity: 0.4; filter: grayscale(1); }
+        
+        .sq-date { font-size: 0.75rem; position: absolute; top: 4px; opacity: 0.8; }
+        .sq-icon { font-size: 1.8rem; }
+        
+        .sq-blue { background: linear-gradient(135deg, #3b82f6, #1d4ed8); }
+        .sq-red { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+        .sq-white { background: linear-gradient(135deg, #f8fafc, #cbd5e1); color: #000; }
+        .sq-yellow { background: linear-gradient(135deg, #eab308, #a16207); }
+        .sq-green { background: linear-gradient(135deg, #10b981, #047857); }
+        .sq-match { background: linear-gradient(135deg, #8b5cf6, #5b21b6); border: 2px solid gold; animation: pulse-border 2s infinite; }
+        .sq-scout { background: linear-gradient(135deg, #ec4899, #be185d); }
+        
+        @keyframes pulse-border {
+            0% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(255, 215, 0, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 215, 0, 0); }
+        }
+        /* Event Log */
+        .log-container {
+            flex: 1; padding: 15px; display: flex; flex-direction: column; gap: 10px;
+        }
+        .log-messages {
+            flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+            font-size: 0.95rem; line-height: 1.4;
+        }
+        .log-msg { padding: 8px 12px; background: rgba(0,0,0,0.4); border-radius: 6px; border-left: 3px solid var(--primary); animation: slideIn 0.3s ease-out; }
+        .log-msg.bad { border-left-color: var(--danger); }
+        .log-msg.special { border-left-color: var(--accent); font-weight: bold; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        /* Bottom Section: Cards + Roster */
+        .bottom-section { display: flex; flex: 1.2; gap: 10px; min-height: 0; }
+        
+        /* Cards */
+        .cards-container {
+            flex: 1.5; padding: 15px; display: flex; flex-direction: column;
+        }
+        .cards-wrapper {
+            display: flex; gap: 15px; height: 100%; align-items: center; justify-content: flex-start;
+        }
+        .practice-card {
+            width: 130px; height: 180px; background: linear-gradient(180deg, #f8fafc 0%, #cbd5e1 100%);
+            border-radius: 10px; box-shadow: 0 8px 15px rgba(0,0,0,0.3);
+            display: flex; flex-direction: column; color: #0f172a; position: relative;
+            cursor: pointer; transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        }
+        .practice-card:hover { transform: translateY(-15px) scale(1.05); box-shadow: 0 15px 25px rgba(0,0,0,0.4); z-index: 10; }
+        .card-number {
+            position: absolute; top: 10px; left: 10px; background: var(--danger); color: white;
+            width: 30px; height: 30px; display: flex; align-items: center; justify-content: center;
+            border-radius: 50%; font-weight: 900; font-size: 1.2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        .card-icon { font-size: 3rem; margin: auto; text-align: center; margin-top: 40px; }
+        .card-title {
+            background: rgba(0,0,0,0.8); color: white; text-align: center; padding: 8px 0;
+            border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;
+            font-weight: bold; margin-top: auto;
+        }
+        .card-exp { font-size: 0.75rem; text-align: center; color: #475569; position: absolute; bottom: 35px; width: 100%; font-weight: bold; }
+        /* Roster summary */
+        .roster-container {
+            flex: 2; padding: 15px; display: flex; flex-direction: column;
+        }
+        .roster-header { display: flex; justify-content: space-between; margin-bottom: 10px; align-items: center; }
+        .player-list {
+            flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 5px;
+        }
+        .player-row {
+            display: flex; align-items: center; padding: 6px 10px; background: rgba(0,0,0,0.3);
+            border-radius: 6px; cursor: pointer; transition: background 0.1s;
+        }
+        .player-row:hover { background: rgba(255,255,255,0.1); }
+        .p-face { width: 32px; height: 32px; image-rendering: pixelated; margin-right: 10px; background: #333; border-radius: 4px; }
+        .p-info { flex: 1; display: flex; flex-direction: column; }
+        .p-name { font-weight: bold; display: flex; align-items: baseline; gap: 5px; }
+        .p-grade { font-size: 0.7rem; color: var(--accent); }
+        .p-stamina { display: flex; gap: 2px; }
+        .sta-pip { width: 6px; height: 6px; background: var(--primary); border-radius: 50%; }
+        .sta-pip.empty { background: #333; }
+        .p-ranks { display: flex; gap: 4px; font-size: 0.75rem; font-family: monospace; font-weight: bold; }
+        .rank-S { color: #f472b6; text-shadow: 0 0 3px #be185d; } /* Pink S */
+        .rank-A { color: #facc15; } /* Yellow A */
+        .rank-C { color: #60a5fa; } /* Blue C */
+        .rank-E { color: #4ade80; } /* Green E */
+        .rank-G { color: #9ca3af; } /* Gray G */
+        /* Player Detail Modal & Modals in General */
+        .modal-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(8px);
+            display: flex; justify-content: center; align-items: center; z-index: 200;
+        }
+        .modal-content {
+            width: 85%; max-width: 800px; max-height: 90%; overflow-y: auto;
+            padding: 20px; position: relative;
+        }
+        .close-btn { position: absolute; top: 15px; right: 15px; cursor: pointer; font-size: 1.5rem; color: var(--text-muted); z-index: 10; }
+        .close-btn:hover { color: white; }
+        /* Detail Modal */
+        .player-detail-box { display: flex; gap: 20px; }
+        .detail-left { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 150px; }
+        .detail-face { width: 128px; height: 128px; image-rendering: pixelated; background: #222; border-radius: 8px; border: 2px solid var(--border-color); }
+        .detail-right { flex: 1; display: flex; flex-direction: column; gap: 15px; }
+        .radar-chart-container { width: 180px; height: 180px; margin: 0 auto; position: relative; }
+        .detail-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+        .stat-bar-container { background: #333; height: 8px; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+        .stat-bar { height: 100%; background: var(--primary); }
+        .skills-container { display: flex; flex-wrap: wrap; gap: 5px; }
+        .skill-badge { background: linear-gradient(135deg, #8b5cf6, #6d28d9); padding: 4px 8px; border-radius: 4px; font-size: 0.8rem; font-weight: bold; }
+        /* Formation UI */
+        .formation-container { display: flex; gap: 20px; height: 60vh; }
+        .pitch-area {
+            flex: 2; background: #2f8c37; background-image: repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,0.05) 40px, rgba(255,255,255,0.05) 80px);
+            border: 2px solid white; border-radius: 8px; position: relative;
+        }
+        .pitch-lines { position: absolute; top:0; left:0; right:0; bottom:0; pointer-events:none; }
+        .pitch-lines::after { content: ''; position: absolute; left: -2px; top: 50%; width: 100%; height: 2px; background: white; }
+        .pitch-lines::before { content: ''; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; border: 2px solid white; border-radius: 50%; }
+        
+        .pitch-slots { position: absolute; top:0; left:0; right:0; bottom:0; display: grid; grid-template-rows: repeat(10, 1fr); grid-template-columns: repeat(5, 1fr); z-index: 2; }
+        
+        .bench-area { flex: 1; display: flex; flex-direction: column; background: rgba(0,0,0,0.5); padding: 10px; border-radius: 8px; overflow-y: auto; }
+        
+        .f-player {
+            width: 48px; height: 48px; background: #1e293b; border: 2px solid var(--border-color); border-radius: 6px;
+            display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer;
+            margin: auto; font-size: 0.7rem; position: relative;
+        }
+        .f-player.selected { border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+        .f-pos { font-weight: bold; font-size: 0.6rem; background: #000; padding: 1px 3px; border-radius: 3px; position:absolute; top:-5px; right:-5px; }
+        .f-name { overflow: hidden; white-space: nowrap; width: 44px; text-align: center; }
+        /* Match Animation UI */
+        .match-screen { display: flex; flex-direction: column; height: 70vh; }
+        .scoreboard { display: flex; justify-content: space-between; align-items: center; font-size: 2rem; font-weight: 900; background: #111; padding: 20px; border-radius: 12px; margin-bottom: 20px; }
+        .team-name { flex: 1; text-align: center; }
+        .score { font-size: 3rem; color: var(--accent); margin: 0 20px; }
+        .match-log-area { flex: 1; background: #000; padding: 15px; overflow-y: auto; border-radius: 8px; font-family: monospace; font-size: 1.1rem; line-height: 1.5; }
+        
+        .goal-anim {
+            position: absolute; top: 40%; left: 50%; transform: translate(-50%, -50%) scale(0);
+            font-size: 5rem; font-weight: 900; color: #fbbf24; text-shadow: 0 0 20px #ef4444, 4px 4px 0 #b91c1c;
+            opacity: 0; pointer-events: none; z-index: 100;
+        }
+        @keyframes goalZoom {
+            0% { transform: translate(-50%, -50%) scale(0.1); opacity: 0; }
+            30% { transform: translate(-50%, -50%) scale(1.2); opacity: 1; }
+            70% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -50%) scale(1.5); opacity: 0; }
+        }
+        .win-anim {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, rgba(251,191,36,0.3) 0%, rgba(0,0,0,0.8) 100%);
+            display: flex; justify-content: center; align-items: center; font-size: 4rem;
+            color: white; text-shadow: 0 0 15px gold; font-weight: 900; z-index: 101; opacity: 0; pointer-events: none;
+        }
+        @keyframes winFadeIn { 0% { opacity: 0; } 100% { opacity: 1; } }
+        /* Scout UI */
+        .scout-cards { display: flex; gap: 15px; overflow-x: auto; padding: 10px 0; }
+        .scout-card {
+            width: 150px; background: #1e293b; border-radius: 8px; padding: 10px; display: flex; flex-direction: column;
+            align-items: center; border: 2px solid transparent; cursor: pointer; transition: 0.2s;
+        }
+        .scout-card:hover { transform: translateY(-5px); border-color: var(--primary); }
+        .scout-face { width: 64px; height: 64px; image-rendering: pixelated; margin-bottom: 10px; background: #000; }
+        .scout-hidden-stat { filter: blur(4px); }
+    </style>
+</head>
+<body>
+    <!-- Title Screen -->
+    <div id="title-screen" class="screen">
+        <h1 class="title-logo">栄冠イレブン</h1>
+        <div class="title-menu">
+            <button class="btn" onclick="app.startNewGameSetup()">初めから</button>
+            <button class="btn btn-secondary" onclick="app.loadGame()">続きから</button>
+        </div>
+    </div>
+    <!-- Setup Screen -->
+    <div id="setup-screen" class="screen hidden">
+        <div class="setup-box glass-panel">
+            <h2>新規チーム設立</h2>
+            <div class="form-group">
+                <label>都道府県</label>
+                <select id="setup-pref">
+                    <option value="北海道">北海道</option>
+                    <option value="青森県">青森県</option>
+                    <option value="東京都" selected>東京都</option>
+                    <option value="愛知県">愛知県</option>
+                    <option value="大阪府">大阪府</option>
+                    <option value="福岡県">福岡県</option>
+                    <option value="沖縄県">沖縄県</option>
+                    <!-- More will be added via JS -->
+                </select>
+            </div>
+            <div class="form-group">
+                <label>高校名</label>
+                <input type="text" id="setup-school" placeholder="〇〇高校" value="希望ヶ丘高校">
+            </div>
+            <button class="btn" style="margin-top: 1rem;" onclick="app.finishSetup()">ゲームスタート</button>
+            <button class="btn btn-danger" onclick="app.showScreen('title-screen')">戻る</button>
+        </div>
+    </div>
+    <!-- Main Screen -->
+    <div id="main-screen" class="screen hidden">
+        <div class="top-bar glass-panel">
+            <div class="info-col">
+                <span class="date-display" id="ui-date">1年目 4月 1日</span>
+                <div style="display:flex; align-items:center;">
+                    <span class="school-info" id="ui-school">東京都 代表高校</span>
+                    <span class="rep-badge" id="ui-rep">弱小</span>
+                </div>
+            </div>
+            <div style="display:flex; gap:10px;">
+                <button class="btn btn-secondary" onclick="app.showFormation()">スタメン編成</button>
+                <button class="btn" onclick="app.saveGame()">セーブ</button>
+            </div>
+        </div>
+        <div class="middle-section">
+            <div class="board-container glass-panel">
+                <h3 style="margin-bottom: 10px; display:flex; justify-content: space-between;">
+                    <span>進行ボード</span>
+                    <span style="font-size: 0.9rem; color: var(--text-muted)">次の試合: <span id="ui-next-match">夏期大会まであと 90日</span></span>
+                </h3>
+                <div class="board-track" id="ui-board">
+                    <!-- Board squares injected here -->
+                </div>
+            </div>
+            <div class="log-container glass-panel">
+                <h3>部室ログ</h3>
+                <div class="log-messages" id="ui-log">
+                    <!-- Logs injected here -->
+                </div>
+            </div>
+        </div>
+        <div class="bottom-section">
+            <div class="cards-container glass-panel">
+                <h3>練習カード (選んで進む)</h3>
+                <div class="cards-wrapper" id="ui-cards">
+                    <!-- Cards injected here -->
+                </div>
+            </div>
+            <div class="roster-container glass-panel">
+                <div class="roster-header">
+                    <h3>部員一覧 (<span id="ui-player-count">0</span>名)</h3>
+                    <button class="btn btn-secondary" style="padding: 4px 10px; font-size: 0.8rem;" onclick="app.viewAllPlayers()">詳細</button>
+                </div>
+                <div class="player-list" id="ui-roster">
+                    <!-- Players injected here -->
+                </div>
+            </div>
+        </div>
+    </div>
+    <!-- Modals -->
+    <div id="modal-container" class="modal-overlay hidden">
+        <div class="modal-content glass-panel" id="modal-content-area">
+            <i class="close-btn" onclick="app.closeModal()">×</i>
+            <div id="modal-dynamic-content"></div>
+        </div>
+    </div>
+    <!-- Script Layer -->
+    <script>
+    // --- Utils & Constants ---
+    const CONST = {
+        RANKS: [
+            { max: 20, label: 'G', class: 'rank-G' },
+            { max: 40, label: 'E', class: 'rank-E' },
+            { max: 60, label: 'C', class: 'rank-C' },
+            { max: 80, label: 'A', class: 'rank-A' },
+            { max: 100, label: 'S', class: 'rank-S' }
+        ],
+        PREFECTURES: ["北海道","青森県","岩手県","宮城県","秋田県","山形県","福島県","茨城県","栃木県","群馬県","埼玉県","千葉県","東京都","神奈川県","新潟県","富山県","石川県","福井県","山梨県","長野県","岐阜県","静岡県","愛知県","三重県","滋賀県","京都府","大阪府","兵庫県","奈良県","和歌山県","鳥取県","島根県","岡山県","広島県","山口県","徳島県","香川県","愛媛県","高知県","福岡県","佐賀県","長崎県","熊本県","大分県","宮崎県","鹿児島県","沖縄県"],
+        POSITIONS: ['FW', 'OMF', 'DMF', 'SMF', 'CB', 'SB', 'GK'],
+        REPUTATION: ['弱小', 'そこそこ', '中堅校', '強豪校', '名門'],
+        LAST_NAMES: ["佐藤","鈴木","高橋","田中","伊藤","渡辺","山本","中村","小林","加藤","吉田","山田","佐々木","山口","松本","井上","木村","林","斎藤","清水","山崎","森","池田","橋本","阿部","石川","山下","中島","石井","小川","前田","岡田","長谷川","藤田","後藤","近藤","村上","遠藤","青木","坂本","斉藤","福田","太田","西村","藤井", "三浦", "長友", "吉田", "酒井", "柴崎", "大迫", "原口", "南野", "堂安", "久保", "冨安", "遠藤", "伊東"],
+        FIRST_NAMES: ["大輝","翔太","拓海","健太","翼","蓮","陽翔","陸","湊","颯太","蒼空","大和","樹","悠真","結翔","朝陽","陽太","悠人","伊織","湊斗","歩夢","涼真","琉生","太陽","空","蒼大","健人","翔","智也","亮太","直樹","大輔","康平","達也","隼人","誠","晃","俊介","翔平","修平"],
+        MGR_FIRST_NAMES: ["さくら", "結衣", "葵", "陽菜", "凛", "美咲", "花", "七海", "結愛", "美月", "桃花", "彩音"],
+        PRACTICE_TYPES: [
+            { id: 'run', name: '走り込み', stat: 'stamina', icon: '🏃', expStr: 'スタミナ' },
+            { id: 'dumbbell', name: 'ダンベル', stat: 'power', icon: '🏋️', expStr: 'パワー' },
+            { id: 'dash', name: 'ダッシュ', stat: 'speed', icon: '⚡', expStr: 'スピード' },
+            { id: 'dribble', name: 'マーカードリブル', stat: 'tech', icon: '👟', expStr: 'テクニック' },
+            { id: 'tackle', name: '対人ディフェンス', stat: 'def', icon: '🛡️', expStr: 'ディフェンス' },
+            { id: 'meeting', name: '戦術ミーティング', stat: 'smart', icon: '🧠', expStr: '賢さ' },
+            { id: 'rest', name: '休養', stat: 'heal', icon: '🛌', expStr: '体力回復' }
+        ],
+        OB_JOBS: [
+            { id: 'pro', name: 'プロ選手', desc: '現役プロ選手として活躍中。後輩の指導に来て劇的な成長を促す。' },
+            { id: 'doctor', name: 'スポーツドクター', desc: '最先端の医学で部員の体調を整え、スタミナ限界を突破させることもある。' },
+            { id: 'college', name: '大学生', desc: '暇なときに練習を手伝いに来てくれる。全能力が少し上がる。' },
+            { id: 'clerk', name: 'ショップ店員', desc: 'スポーツ用品のお下がりを差し入れてくれる。' },
+            { id: 'butcher', name: '肉屋', desc: '上質なお肉を差し入れてくれて、体力が大幅に回復する。' },
+            { id: 'salaryman', name: 'サラリーマン', desc: '普通の社会人。差し入れでスタミナが小回復。' },
+            { id: 'ruffian', name: 'ならず者', desc: '学校の評判を落としたり、練習の邪魔をして部員の体力を削る厄介者。' },
+            { id: 'idol', name: 'アイドル', desc: '華麗な姿でグラウンドに現れ、部員のモチベーションを最高潮にする！' }
+        ],
+        PRO_PLAYERS: [
+            { id: 'messi', ln: 'メッシ', fn: 'リオネル', pos: 'FW', p: 90, s: 95, t: 100, d: 40, sm: 95, skill: ["ファンタジスタ", "神の左足", "ドリブルマスター"] },
+            { id: 'ronaldo', ln: 'ロナウド', fn: 'クリスティアーノ', pos: 'FW', p: 100, s: 90, t: 90, d: 30, sm: 85, skill: ["弾丸フリーキック", "エアバトラー", "ストライカー"] },
+            { id: 'honda', ln: '本田', fn: '圭佑', pos: 'OMF', p: 85, s: 75, t: 85, d: 60, sm: 90, skill: ["無回転シュート", "闘将", "フィジカルモンスター"] },
+            { id: 'kagawa', ln: '香川', fn: '真司', pos: 'OMF', p: 70, s: 85, t: 95, d: 50, sm: 90, skill: ["ダブルタッチ", "俊敏", "ラストパス"] },
+            { id: 'kubo', ln: '久保', fn: '建英', pos: 'SMF', p: 75, s: 88, t: 92, d: 55, sm: 85, skill: ["ドリブルマスター", "神コース", "視野狭窄"] },
+            { id: 'mitoma', ln: '三笘', fn: '薫', pos: 'SMF', p: 75, s: 95, t: 90, d: 60, sm: 85, skill: ["スピードスター", "キレキレフェイント", "カットインシュート"] },
+            { id: 'tomiyasu', ln: '冨安', fn: '健洋', pos: 'CB', p: 85, s: 80, t: 75, d: 95, sm: 90, skill: ["鉄壁", "カバーリング", "エアバトラー"] },
+            { id: 'endo', ln: '遠藤', fn: '航', pos: 'DMF', p: 85, s: 75, t: 80, d: 90, sm: 95, skill: ["デュエル王", "ダイナモ", "闘将"] }
+        ],
+        SPECIAL_SKILLS: [
+            "パワーシュート", "ダブルタッチ", "弾丸フリーキック", "鉄壁", "マエストロ", "スピードスター", "闘将", "野生の勘", "高精度クロス", "ファンタジスタ",
+            "エアバトラー", "ストライカー", "ダイナモ", "カバーリング", "キラーパス", "神コース", "デュエル王", "シューター", "アクロバティック", "ドリブルマスター",
+            "プレースキッカー", "スライディング", "シャドーストライカー", "神の左足", "無限の体力", "ピンポイントクロス", "ボール奪取", "オフザボール", "鋼の肉体", "ラインブレイカー"
+        ]
+    };
+    const Utils = {
+        rnd: (min, max) => Math.floor(Math.random() * (max - min + 1)) + min,
+        rndArr: (arr) => arr[Math.floor(Math.random() * arr.length)],
+        getRank: (val) => {
+            for (let r of CONST.RANKS) if (val <= r.max) return r;
+            return CONST.RANKS[4]; // S
+        },
+        generateId: () => Math.random().toString(36).substr(2, 9),
+        generateName: (existingPlayers = []) => {
+            let ln = Utils.rndArr(CONST.LAST_NAMES);
+            let fn = Utils.rndArr(CONST.FIRST_NAMES);
+            // Check collision
+            let collision = existingPlayers.some(p => p.lastName === ln);
+            return { ln, fn, display: collision ? `${ln} ${fn}` : ln };
+        },
+        // Simple seeded RNG for face generation
+        seededRandom: (seed) => {
+            let x = Math.sin(seed++) * 10000;
+            return x - Math.floor(x);
+        }
+    };
+    // --- Player Class ---
+    class Player {
+        constructor(grade = 1, existingPlayers = [], isManager = false, forcePro = null) {
+            this.id = Utils.generateId();
+            this.isManager = isManager;
+            this.grade = grade;
+            this.faceSeed = Utils.rnd(1, 100000);
+            
+            if(isManager) {
+                this.lastName = Utils.rndArr(CONST.LAST_NAMES);
+                this.firstName = Utils.rndArr(CONST.MGR_FIRST_NAMES);
+                this.displayName = `${this.lastName} ${this.firstName}`; // Usually show full name for manager to avoid confusion
+                this.mainPosition = 'MGR';
+                this.stats = { power: 1, speed: 1, tech: 1, def: 1, smart: 1 };
+                this.specialSkills = [];
+                this.stamina = 5;
+                return;
+            }
+            if(forcePro) {
+                this.lastName = forcePro.ln;
+                this.firstName = forcePro.fn;
+                this.displayName = `${forcePro.ln} ${forcePro.fn}`;
+                this.mainPosition = forcePro.pos;
+                this.isPro = true;
+                this.stats = { power: forcePro.p, speed: forcePro.s, tech: forcePro.t, def: forcePro.d, smart: forcePro.sm };
+                this.specialSkills = [...forcePro.skill];
+                this.positions = [this.mainPosition];
+                this.stamina = 5;
+                return;
+            }
+            let nameObj = Utils.generateName(existingPlayers);
+            this.lastName = nameObj.ln;
+            this.firstName = nameObj.fn;
+            this.displayName = nameObj.display; // Calculated initially, should update on roster change
+            this.stamina = 5;
+            this.maxStamina = 5;
+            
+            // Generate position
+            let posRnd = Utils.rnd(1, 100);
+            if(posRnd < 10) this.mainPosition = 'GK';
+            else if(posRnd < 30) this.mainPosition = 'CB';
+            else if(posRnd < 45) this.mainPosition = 'SB';
+            else if(posRnd < 60) this.mainPosition = 'DMF';
+            else if(posRnd < 75) this.mainPosition = 'OMF';
+            else if(posRnd < 85) this.mainPosition = 'SMF';
+            else this.mainPosition = 'FW';
+            
+            this.positions = [this.mainPosition]; // secondary positions can be added
+            // Base stats based on grade and some randomness
+            let base = grade * 10 + Utils.rnd(5, 15);
+            this.stats = {
+                power: Math.min(100, Math.max(1, base + Utils.rnd(-5, 15))),
+                speed: Math.min(100, Math.max(1, base + Utils.rnd(-5, 15))),
+                tech: Math.min(100, Math.max(1, base + Utils.rnd(-5, 15))),
+                def: Math.min(100, Math.max(1, base + Utils.rnd(-5, 15))),
+                smart: Math.min(100, Math.max(1, base + Utils.rnd(-5, 15)))
+            };
+            // GK needs def
+            if (this.mainPosition === 'GK') this.stats.def += 10;
+            this.specialSkills = [];
+            if(Utils.rnd(1,100) < 15) {
+                this.specialSkills.push(Utils.rndArr(CONST.SPECIAL_SKILLS));
+            }
+        }
+        getStatTotal() { return this.stats.power + this.stats.speed + this.stats.tech + this.stats.def + this.stats.smart; }
+        updateNameCollision(allPlayers) {
+            let collision = allPlayers.filter(p => p.lastName === this.lastName).length > 1;
+            this.displayName = collision ? `${this.lastName} ${this.firstName}` : this.lastName;
+        }
+        drawFace(canvasId) {
+            const canvas = document.getElementById(canvasId);
+            if(!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const size = canvas.width;
+            const px = size / 16;
+            ctx.clearRect(0, 0, size, size);
+            
+            // Extremely basic procedural pixel art face
+            let r = Utils.seededRandom;
+            let seed = this.faceSeed;
+            
+            let skinTones = ['#fcdeb3', '#f5cba7', '#e5b991', '#d4a373'];
+            let hairColors = ['#111', '#4a3018', '#6a401c', '#333'];
+            let skin = skinTones[Math.floor(r(seed)*skinTones.length)];
+            let hair = hairColors[Math.floor(r(seed+1)*hairColors.length)];
+            let hasBeard = r(seed+2) > 0.8;
+            
+            // Fill background (optional, currently transparent)
+            // Head
+            ctx.fillStyle = skin;
+            ctx.fillRect(4*px, 4*px, 8*px, 10*px);
+            // Hair
+            ctx.fillStyle = hair;
+            ctx.fillRect(3*px, 2*px, 10*px, 4*px);
+            ctx.fillRect(3*px, 4*px, 2*px, 4*px);
+            ctx.fillRect(11*px, 4*px, 2*px, 4*px);
+            // Eyes
+            ctx.fillStyle = '#000';
+            ctx.fillRect(5*px, 7*px, 2*px, 1*px);
+            ctx.fillRect(9*px, 7*px, 2*px, 1*px);
+            // Mouth
+            ctx.fillRect(6*px, 11*px, 4*px, 1*px);
+            
+            if(hasBeard) {
+                ctx.fillStyle = hair;
+                ctx.fillRect(5*px, 12*px, 6*px, 1*px);
+            }
+        }
+    }
+    // --- Game Logic ---
+    class GameApp {
+        constructor() {
+            this.state = null;
+        }
+        init() {
+            // Populate Setup Prefectures
+            const prefSel = document.getElementById('setup-pref');
+            prefSel.innerHTML = '';
+            CONST.PREFECTURES.forEach(p => {
+                let opt = document.createElement('option');
+                opt.value = p; opt.innerText = p;
+                if(p === '東京都') opt.selected = true;
+                prefSel.appendChild(opt);
+            });
+        }
+        showScreen(id) {
+            document.querySelectorAll('.screen').forEach(el => el.classList.add('hidden'));
+            document.getElementById(id).classList.remove('hidden');
+        }
+        startNewGameSetup() {
+            this.showScreen('setup-screen');
+        }
+        finishSetup() {
+            const pref = document.getElementById('setup-pref').value;
+            const sch = document.getElementById('setup-school').value || '希望ヶ丘高校';
+            
+            this.state = {
+                year: 1,
+                day: 0, // 0 = Apr 1st
+                prefecture: pref,
+                schoolName: sch,
+                repLevel: 0, // 0=弱小
+                players: [],
+                managers: [],
+                alumni: [], // OB list
+                board: [],
+                cards: [],
+                logs: []
+            };
+            // Init 6 players per grade for Weak school (18 total)
+            for(let g=1; g<=3; g++){
+                for(let i=0; i<6; i++) {
+                    this.state.players.push(new Player(g, this.state.players));
+                }
+                // Add 1 manager per grade
+                this.state.managers.push(new Player(g, [], true));
+            }
+            this.state.players.forEach(p => p.updateNameCollision(this.state.players));
+            this.generateInitialBoard();
+            this.dealCards();
+            this.addLog(`新監督が就任しました！${sch}の新たな歴史が始まります。`, 'special');
+            this.showScreen('main-screen');
+            this.updateUI();
+        }
+        saveGame() {
+            if(!this.state) return;
+            localStorage.setItem('eikan_save', JSON.stringify(this.state));
+            this.addLog("ゲームをセーブしました。");
+        }
+        loadGame() {
+            let data = localStorage.getItem('eikan_save');
+            if(data) {
+                let raw = JSON.parse(data);
+                // Rehydrate Player classes
+                this.state = raw;
+                this.state.players = raw.players.map(p => {
+                    let np = new Player(1, []); // dummy
+                    Object.assign(np, p);
+                    return np;
+                });
+                if(raw.managers) {
+                    this.state.managers = raw.managers.map(m => {
+                        let nm = new Player(1, [], true);
+                        Object.assign(nm, m);
+                        return nm;
+                    });
+                } else this.state.managers = [];
+                if(!raw.alumni) this.state.alumni = [];
+                this.showScreen('main-screen');
+                this.updateUI();
+                this.addLog("ゲームをロードしました。");
+            } else {
+                alert("セーブデータがありません。");
+            }
+        }
+        getDateString(dayOffset) {
+            // Assume 0 = Apr 1
+            let d = new Date(2024, 3, 1); // fixed year for simulation
+            d.setDate(d.getDate() + dayOffset);
+            return `${d.getMonth()+1}月${d.getDate()}日`;
+        }
+        generateInitialBoard() {
+            this.state.board = [];
+            for(let i=0; i<20; i++) {
+                this.state.board.push(this.createSquare(this.state.day + i));
+            }
+        }
+        createSquare(absoluteDay) {
+            // Determine special dates
+            let d = new Date(2024, 3, 1);
+            d.setDate(d.getDate() + absoluteDay);
+            let m = d.getMonth()+1;
+            let dom = d.getDate();
+            
+            let sq = { id: Utils.generateId(), type: 'white', absDay: absoluteDay };
+            
+            // Check for fixed events
+            if (m === 7 && dom === 15) { sq.type = 'match'; sq.label = '夏期大会'; return sq; }
+            if (m === 12 && dom === 25) { sq.type = 'match'; sq.label = '冬期大会'; return sq; }
+            if (m === 3 && dom === 1) { sq.type = 'special'; sq.label = '卒業式'; return sq; }
+            if (m === 4 && dom === 1 && absoluteDay > 0) { sq.type = 'special'; sq.label = '入学式'; return sq; }
+            // Random spaces
+            let r = Utils.rnd(1, 100);
+            if(r < 30) sq.type = 'blue'; // Good event
+            else if(r < 45) sq.type = 'red'; // Bad event
+            else if(r < 55) sq.type = 'yellow'; // Special practice
+            else if(r < 65) sq.type = 'green'; // Recovery
+            else sq.type = 'white';
+            return sq;
+        }
+        dealCards() {
+            // Rep 0 = 4 cards, +2 per rep level
+            let maxCards = 4 + (this.state.repLevel * 2);
+            
+            // Check month for Scout cards
+            let d = new Date(2024, 3, 1);
+            d.setDate(d.getDate() + this.state.day);
+            let m = d.getMonth() + 1;
+            let isScoutPeriod = (m >= 10 || m <= 2);
+            while(this.state.cards.length < maxCards) {
+                // Determine if we should deal a scout card
+                let isScoutCard = isScoutPeriod && Utils.rnd(1, 100) < 15;
+                
+                if (isScoutCard) {
+                    this.state.cards.push({
+                        id: Utils.generateId(),
+                        type: { id: 'scout', name: 'スカウト', stat: 'scout', icon: '🔍', expStr: '選手発掘' },
+                        num: Utils.rnd(1, 3)
+                    });
+                } else {
+                    let pType = Utils.rndArr(CONST.PRACTICE_TYPES);
+                    this.state.cards.push({
+                        id: Utils.generateId(),
+                        type: pType,
+                        num: Utils.rnd(1, 5)
+                    });
+                }
+            }
+        }
+        useCard(cardIndex) {
+            let card = this.state.cards[cardIndex];
+            this.state.cards.splice(cardIndex, 1);
+            
+            if (card.type.id === 'scout') {
+                this.addLog(`【特殊行動】スカウトに出発します。`);
+                this.showScoutModal();
+                // We don't advance the board for a scout card in this design, it's just a free action that eats a card
+                this.dealCards();
+                this.updateUI();
+                return;
+            }
+            // Advance board
+            let steps = card.num;
+            
+            // Processing practice EXP
+            let expMsg = `【練習】${card.type.name}を実行（進行：${steps}マス）。`;
+            if(card.type.stat === 'heal') {
+                this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 2));
+                expMsg += "部員の体力が回復した。";
+            } else {
+                let expGained = 1 + this.state.repLevel;
+                // Add exp internally
+                let improved = 0;
+                this.state.players.forEach(p => {
+                    if(p.stamina > 0 && !p.isManager) {
+                        p.stamina -= 1;
+                        if(Utils.rnd(1, 100) < 30 + (this.state.repLevel*5)) {
+                            if(p.stats[card.type.stat]) {
+                                p.stats[card.type.stat] += expGained;
+                                improved++;
+                            }
+                        }
+                    }
+                });
+                expMsg += `${improved}名の${card.type.expStr}がアップした！`;
+            }
+            this.addLog(expMsg);
+            // Move day
+            for(let i=0; i<steps; i++) {
+                this.state.day++;
+                let leavingSq = this.state.board.shift();
+                this.state.board.push(this.createSquare(this.state.day + 19));
+                
+                let currentSquare = this.state.board[0];
+                let isMatch = this.handleSquareEvent(currentSquare, i === steps - 1); 
+                if(isMatch) break; 
+            }
+            this.dealCards();
+            this.updateUI();
+        }
+        handleSquareEvent(square, isLanded) {
+            if(square.type === 'match') {
+                this.addLog(`!! 試合の日が来ました !! (${square.label})`, 'special');
+                this.startMatchModal();
+                return true; // Indicates movement should stop
+            } else if (square.type === 'special') {
+                this.addLog(`【行事】${square.label}が行われました。`, 'special');
+                if(square.label === '卒業式') this.processGraduation();
+                if(square.label === '入学式') this.processEntrance();
+            } else if (isLanded) {
+                // Landed events - check for OB or manager
+                let obChance = this.state.alumni.length > 0 ? 15 : 0; // 15% chance if we have OBs
+                let rndLanded = Utils.rnd(1, 100);
+                if(rndLanded <= obChance) {
+                    // OB Event!
+                    let ob = Utils.rndArr(this.state.alumni);
+                    let job = CONST.OB_JOBS.find(j => j.id === ob.obJob) || CONST.OB_JOBS[0];
+                    this.addLog(`【OB来訪】卒業生の${ob.lastName}(${job.name})が陣中見舞いに来た！`, 'special');
+                    
+                    if(job.id === 'pro') {
+                        this.state.players.forEach(p => { if(!p.isManager) p.stats.power += 5; });
+                        this.addLog(`プロの圧倒的技術を教わり、全員のパワーが劇的に成長！`);
+                    } else if(job.id === 'idol') {
+                        this.state.players.forEach(p => p.stamina = 5);
+                        this.addLog(`アイドルの来訪に部員のテンションはMAX！スタミナが全回復した！`);
+                    } else if(job.id === 'doctor') {
+                        this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 3));
+                        this.addLog(`専門的なケアを受けて部員の疲れが吹き飛んだ！`);
+                    } else if(job.id === 'butcher') {
+                        this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 4));
+                        this.addLog(`高級肉の差し入れ！めちゃくちゃ美味い！体力が大回復！`);
+                    } else if(job.id === 'ruffian') {
+                        this.addLog(`後輩を連れ回してしまい、練習の空気が悪くなった…`, 'bad');
+                        this.state.players.forEach(p => p.stamina = Math.max(0, p.stamina - 1));
+                    } else {
+                        // generic ob
+                        this.addLog(`先輩からの差し入れをもらって少し元気が出た。`);
+                        this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 1));
+                    }
+                } else if(rndLanded <= obChance + 15 && this.state.managers.length > 0) {
+                    // Manager Event!
+                    let mgr = Utils.rndArr(this.state.managers);
+                    let mEvents = [
+                        `${mgr.firstName}マネージャーがおにぎりを握ってくれた！(体力回復)`,
+                        `${mgr.firstName}マネージャーが必勝祈願のお守りを作ってくれた！`,
+                        `${mgr.firstName}マネージャーの笑顔にみんな癒やされた。(体力回復)`
+                    ];
+                    this.addLog(`【日常】${Utils.rndArr(mEvents)}`);
+                    this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 2));
+                } else {
+                    // Standard events
+                    if(square.type === 'blue') {
+                        this.addLog("【イベント】用具の手入れを念入りに行い、チームの雰囲気が良くなった！");
+                        this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 1));
+                    } else if(square.type === 'red') {
+                        this.addLog("【イベント】雨でグラウンドがぬかるみ、怪我人が出そうになった…", 'bad');
+                        let target = Utils.rndArr(this.state.players.filter(p => !p.isManager));
+                        if(target) target.stamina = Math.max(0, target.stamina - 2);
+                    } else if(square.type === 'green') {
+                        this.addLog("【イベント】今日は休養日。しっかり休めた。");
+                        this.state.players.forEach(p => p.stamina = Math.min(5, p.stamina + 3));
+                    } else if(square.type === 'yellow') {
+                         this.addLog("【特訓】コーチによる地獄の特訓！");
+                         this.state.players.forEach(p => {
+                            if(p.stamina > 1 && !p.isManager) { p.stamina -= 2; p.stats.power += 2; }
+                         });
+                    } else {
+                        this.addLog("【日常】特に何事もなく1日が終わった。");
+                    }
+                }
+            }
+            return false;
+        }
+        processGraduation() {
+            let grads = this.state.players.filter(p => p.grade === 3);
+            let mgrGrads = this.state.managers.filter(m => m.grade === 3);
+            
+            this.state.players = this.state.players.filter(p => p.grade < 3);
+            this.state.managers = this.state.managers.filter(m => m.grade < 3);
+            
+            this.state.players.forEach(p => p.grade++);
+            this.state.managers.forEach(m => m.grade++);
+            // Add grads to alumni and assign jobs
+            [...grads, ...mgrGrads].forEach(g => {
+                let jobList = [...CONST.OB_JOBS];
+                // Remove some jobs depending on stats/manager status
+                if(g.isManager) {
+                    jobList = jobList.filter(j => j.id !== 'pro');
+                } else if(g.getStatTotal() < 250) {
+                    jobList = jobList.filter(j => j.id !== 'pro');
+                }
+                g.obJob = Utils.rndArr(jobList).id;
+                this.state.alumni.push(g);
+                // Keep OB array from growing indefinitely, limit to 50
+                if(this.state.alumni.length > 50) this.state.alumni.shift();
+            });
+            this.addLog(`${grads.length}名の3年生と${mgrGrads.length}名のマネージャーが卒業していきました…。OB名簿に追加されました！`, 'special');
+        }
+        processEntrance() {
+            this.state.year++;
+            this.state.scoutCount = 0; // Reset yearly scout count
+            
+            // New members based on rep
+            let newMembers = 6 + this.state.repLevel;
+            let scoutJoinCount = 0;
+            
+            // Add scouted players first
+            if(this.state.scoutedPlayers && this.state.scoutedPlayers.length > 0) {
+                this.state.scoutedPlayers.forEach(sp => {
+                    sp.grade = 1;
+                    this.state.players.push(sp);
+                });
+                scoutJoinCount = this.state.scoutedPlayers.length;
+                this.state.scoutedPlayers = [];
+            }
+            
+            // Fill rest with random freshmen
+            for(let i=0; i < (newMembers - scoutJoinCount); i++) {
+                this.state.players.push(new Player(1, this.state.players));
+            }
+            // A new manager joins
+            this.state.managers.push(new Player(1, [], true));
+            this.state.players.forEach(p => p.updateNameCollision(this.state.players));
+            this.addLog(`${newMembers}名の新入部員（うちスカウト${scoutJoinCount}名）と1名の新マネージャーが入部しました！`, 'special');
+        }
+        addLog(msg, typeClass = '') {
+            this.state.logs.push({ msg, typeClass });
+            if(this.state.logs.length > 50) this.state.logs.shift();
+            // Try updating UI log silently if active
+            const logContainer = document.getElementById('ui-log');
+            if(logContainer) {
+                let div = document.createElement('div');
+                div.className = `log-msg ${typeClass}`;
+                div.innerText = msg;
+                logContainer.appendChild(div);
+                logContainer.scrollTop = logContainer.scrollHeight;
+            }
+        }
+        updateUI() {
+            if(!this.state) return;
+            // Top Bar
+            document.getElementById('ui-date').innerText = `${this.state.year}年目 ${this.getDateString(this.state.day)}`;
+            document.getElementById('ui-school').innerText = `${this.state.prefecture} ${this.state.schoolName}`;
+            document.getElementById('ui-rep').innerText = CONST.REPUTATION[this.state.repLevel];
+            // Next Match
+            let nextMatchSq = this.state.board.find(s => s.type === 'match');
+            document.getElementById('ui-next-match').innerText = nextMatchSq ? `${nextMatchSq.label}まで` : `当分試合予定なし`;
+            // Board
+            const boardContainer = document.getElementById('ui-board');
+            boardContainer.innerHTML = '';
+            this.state.board.slice(0, 10).forEach((sq, i) => {
+                let d = document.createElement('div');
+                d.className = `square sq-${sq.type} ${i===0 ? 'active' : ''}`;
+                
+                let title = sq.type === 'white' ? '通常' : 
+                            sq.type === 'blue' ? '良' : 
+                            sq.type === 'red' ? '悪' : 
+                            sq.type === 'yellow' ? '特訓' : 
+                            sq.type === 'green' ? '回復' : 
+                            sq.type === 'match' ? '試合' : '特';
+                d.innerHTML = `
+                    <div class="sq-date">${this.getDateString(sq.absDay)}</div>
+                    <div class="sq-icon">${sq.type === 'match' ? '⚽' : title}</div>
+                `;
+                boardContainer.appendChild(d);
+            });
+            // Cards
+            const cardsContainer = document.getElementById('ui-cards');
+            cardsContainer.innerHTML = '';
+            this.state.cards.forEach((card, idx) => {
+                let c = document.createElement('div');
+                c.className = 'practice-card';
+                c.onclick = () => this.useCard(idx);
+                c.innerHTML = `
+                    <div class="card-number">${card.num}</div>
+                    <div class="card-icon">${card.type.icon}</div>
+                    <div class="card-exp">${card.type.expStr}UP</div>
+                    <div class="card-title">${card.type.name}</div>
+                `;
+                cardsContainer.appendChild(c);
+            });
+            // Roster
+            document.getElementById('ui-player-count').innerText = this.state.players.length;
+            const rosterContainer = document.getElementById('ui-roster');
+            rosterContainer.innerHTML = '';
+            // sort by grade then position roughly
+            let sorted = [...this.state.players].sort((a,b) => b.grade - a.grade);
+            sorted.slice(0, 10).forEach(p => {
+                let dom = this.createPlayerRowDOM(p);
+                rosterContainer.appendChild(dom);
+            });
+            if(sorted.length > 10) {
+                let more = document.createElement('div');
+                more.innerText = `...他 ${sorted.length - 10}名`;
+                more.style.textAlign = 'center'; more.style.fontSize='0.8rem';
+                more.style.color = '#94a3b8'; more.style.marginTop = '5px';
+                rosterContainer.appendChild(more);
+            }
+        }
+        createPlayerRowDOM(p) {
+            let row = document.createElement('div');
+            row.className = 'player-row';
+            row.onclick = () => this.showPlayerDetails(p);
+            // Stamina pips
+            let staHTML = '';
+            for(let i=0; i<5; i++) staHTML += `<div class="sta-pip ${i>=p.stamina ? 'empty':''}"></div>`;
+            // Ranks HTML
+            let rankP = Utils.getRank(p.stats.power);
+            let rankS = Utils.getRank(p.stats.speed);
+            let rankT = Utils.getRank(p.stats.tech);
+            row.innerHTML = `
+                <canvas id="face-mini-${p.id}" class="p-face" width="16" height="16"></canvas>
+                <div class="p-info">
+                    <div class="p-name">${p.displayName} <span class="p-grade">${p.grade}年 - ${p.mainPosition}</span></div>
+                    <div class="p-stamina">${staHTML}</div>
+                </div>
+                <div class="p-ranks">
+                    <span class="${rankP.class}">${rankP.label}</span>
+                    <span class="${rankS.class}">${rankS.label}</span>
+                    <span class="${rankT.class}">${rankT.label}</span>
+                </div>
+            `;
+            // Draw face next tick
+            setTimeout(() => p.drawFace(`face-mini-${p.id}`), 0);
+            return row;
+        }
+        viewAllPlayers() {
+            document.getElementById('modal-container').classList.remove('hidden');
+            let content = document.getElementById('modal-dynamic-content');
+            
+            let html = `<h2>部員＆OB 名簿</h2><div style="max-height:60vh; overflow-y:auto; padding-right:10px;">`;
+            
+            // Managers
+            if(this.state.managers.length > 0) {
+                html += `<h3>マネージャー</h3><div style="display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px;">`;
+                this.state.managers.forEach(m => {
+                    html += `<div style="background:#1e293b; padding:10px; border-radius:8px; width:120px; text-align:center;">
+                        <canvas id="list-face-${m.id}" width="48" height="48" style="background:#000; border-radius:4px;"></canvas>
+                        <div style="font-weight:bold; font-size:0.9rem; margin-top:5px;">${m.displayName}</div>
+                        <div style="font-size:0.7rem; color:var(--text-muted);">${m.grade}年</div>
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+            // Players
+            html += `<h3>現役部員</h3><div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap:10px; margin-bottom:20px;">`;
+            let sortedP = [...this.state.players].sort((a,b) => b.grade - a.grade);
+            sortedP.forEach(p => {
+                let rank = Utils.getRank(p.getStatTotal()/5);
+                html += `<div style="background:#1e293b; padding:10px; border-radius:8px; display:flex; flex-direction:column; align-items:center; cursor:pointer; border:1px solid transparent;" onmouseover="this.style.borderColor='var(--primary)'" onmouseout="this.style.borderColor='transparent'" onclick="app.showPlayerDetails(app.state.players.find(x=>x.id==='${p.id}'))">
+                    <canvas id="list-face-${p.id}" width="48" height="48" style="background:#000; border-radius:4px; margin-bottom:5px;"></canvas>
+                    <div style="font-weight:bold; font-size:0.9rem; ${p.isPro ? 'color:#fbbf24;':''}">${p.displayName}</div>
+                    <div style="font-size:0.7rem; color:var(--text-muted);">${p.grade}年 - ${p.mainPosition}</div>
+                    <div style="font-size:0.7rem;">総合 <span class="${rank.class}">${rank.label}</span></div>
+                </div>`;
+            });
+            html += `</div>`;
+            // Alumni
+            if(this.state.alumni.length > 0) {
+                html += `<h3>OB (卒業生)</h3><div style="display:flex; flex-wrap:wrap; gap:10px;">`;
+                [...this.state.alumni].reverse().forEach(a => {
+                    let job = CONST.OB_JOBS.find(j => j.id === a.obJob)?.name || '不明';
+                    html += `<div style="background:#334155; padding:10px; border-radius:8px; width:120px; text-align:center; opacity:0.8;">
+                        <canvas id="list-face-${a.id}" width="48" height="48" style="background:#000; border-radius:4px;"></canvas>
+                        <div style="font-weight:bold; font-size:0.9rem; margin-top:5px; ${a.isPro ? 'color:#fbbf24;':''}">${a.displayName}</div>
+                        <div style="font-size:0.7rem; color:var(--accent);">${job}</div>
+                    </div>`;
+                });
+                html += `</div>`;
+            }
+            html += `</div>`;
+            content.innerHTML = html;
+            setTimeout(() => {
+                [...this.state.managers, ...this.state.players, ...this.state.alumni].forEach(p => {
+                    let c = document.getElementById(`list-face-${p.id}`);
+                    if(c) p.drawFace(`list-face-${p.id}`);
+                });
+            }, 0);
+        }
+        showPlayerDetails(p) {
+            // Modal
+            document.getElementById('modal-container').classList.remove('hidden');
+            let content = document.getElementById('modal-dynamic-content');
+            
+            let skillsHTML = p.specialSkills.map(s => `<span class="skill-badge">${s}</span>`).join('');
+            if(!skillsHTML) skillsHTML = '<span style="color:#666">なし</span>';
+            const statRenderer = (name, val) => {
+                let rank = Utils.getRank(val);
+                return `
+                    <div style="display:flex; justify-content:space-between; font-size:0.9rem;">
+                        <span>${name}</span>
+                        <span class="${rank.class}" style="font-weight:bold">${val} (${rank.label})</span>
+                    </div>
+                    <div class="stat-bar-container">
+                        <div class="stat-bar" style="width: ${val}%"></div>
+                    </div>
+                `;
+            };
+            content.innerHTML = `
+                <div class="player-detail-box">
+                    <div class="detail-left">
+                        <canvas id="face-large-${p.id}" class="detail-face" width="128" height="128"></canvas>
+                        <h2>${p.displayName}</h2>
+                        <div>${p.grade}年 | ${p.mainPosition}</div>
+                    </div>
+                    <div class="detail-right">
+                        <h3>能力値</h3>
+                        <div class="detail-stats">
+                            <div>${statRenderer('パワー', p.stats.power)}</div>
+                            <div>${statRenderer('スピード', p.stats.speed)}</div>
+                            <div>${statRenderer('テクニック', p.stats.tech)}</div>
+                            <div>${statRenderer('ディフェンス', p.stats.def)}</div>
+                            <div>${statRenderer('賢さ', p.stats.smart)}</div>
+                        </div>
+                        <h3>特殊能力</h3>
+                        <div class="skills-container">${skillsHTML}</div>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => {
+                // scale up canvas drawing
+                const canvas = document.getElementById(`face-large-${p.id}`);
+                const ctx = canvas.getContext('2d');
+                p.drawFace(`face-large-${p.id}`);
+            }, 0);
+        }
+        closeModal() {
+            document.getElementById('modal-container').classList.add('hidden');
+        }
+        getFormationSlots(type) {
+            if(type === '4-3-3') return ['pos10-2', 'pos8-0','pos8-1','pos8-3','pos8-4', 'pos5-1','pos5-2','pos5-3', 'pos2-0','pos2-2','pos2-4'];
+            if(type === '3-5-2') return ['pos10-2', 'pos8-1','pos8-2','pos8-3', 'pos5-0','pos5-1','pos5-2','pos5-3','pos5-4', 'pos2-1','pos2-3'];
+            return ['pos10-2', 'pos8-0','pos8-1','pos8-3','pos8-4', 'pos5-0','pos5-1','pos5-3','pos5-4', 'pos2-1','pos2-3']; // 4-4-2 defaults
+        }
+        validateFormation() {
+            if(!this.state.formation) this.state.formation = { type: '4-4-2', starters: {} };
+            let type = this.state.formation.type;
+            let slots = this.getFormationSlots(type);
+            
+            // Clean invalid slots
+            Object.keys(this.state.formation.starters).forEach(k => {
+                if(!slots.includes(k)) delete this.state.formation.starters[k];
+            });
+            // Check if we have 11 starters
+            let count = Object.values(this.state.formation.starters).filter(x => x).length;
+            let fieldablePlayers = this.state.players.filter(p => !p.isManager);
+            
+            if(count < 11 && fieldablePlayers.length >= 11) {
+                // Auto fill
+                let currentStarters = Object.values(this.state.formation.starters);
+                let available = fieldablePlayers.filter(p => !currentStarters.includes(p.id));
+                slots.forEach(k => {
+                    if(!this.state.formation.starters[k] && available.length > 0) {
+                        this.state.formation.starters[k] = available.shift().id;
+                    }
+                });
+            }
+        }
+        changeFormationType(type) {
+            this.state.formation.type = type;
+            this.validateFormation();
+            this.showFormation();
+        }
+        showFormation() {
+            this.validateFormation();
+            let type = this.state.formation.type;
+            let slots = this.getFormationSlots(type);
+            document.getElementById('modal-container').classList.remove('hidden');
+            let content = document.getElementById('modal-dynamic-content');
+            
+            // Build Pitch UI
+            let phtml = '';
+            for(let r=0; r<10; r++) {
+                for(let c=0; c<5; c++) {
+                    let key = `pos${r}-${c}`;
+                    if(slots.includes(key)) {
+                        let pid = this.state.formation.starters[key];
+                        if(pid) {
+                            let p = this.state.players.find(x => x.id === pid);
+                            if(p) {
+                                let penalty = this.getPosPenalty(p, r) < 1 ? 'color: red;' : '';
+                                phtml += `<div class="f-player" style="grid-row:${r+1}; grid-column:${c+1};" onclick="app.selectFormationPlayer('${key}', '${p.id}')">
+                                    <canvas id="f-face-${p.id}" width="24" height="24" style="background:#000; width:24px; border-radius:3px;"></canvas>
+                                    <div class="f-name" style="${penalty}">${p.displayName}</div>
+                                    <div class="f-pos">${p.mainPosition}</div>
+                                </div>`;
+                            } else {
+                                delete this.state.formation.starters[key];
+                                phtml += `<div class="f-player" style="grid-row:${r+1}; grid-column:${c+1}; opacity: 0.3; border-style: dashed;" onclick="app.selectFormationPlayer('${key}', null)"></div>`;
+                            }
+                        } else {
+                            // Empty slot
+                            phtml += `<div class="f-player" style="grid-row:${r+1}; grid-column:${c+1}; opacity: 0.3; border-style: dashed;" onclick="app.selectFormationPlayer('${key}', null)"></div>`;
+                        }
+                    }
+                }
+            }
+            // Build Bench
+            let currentStarters = Object.values(this.state.formation.starters);
+            let fieldablePlayers = this.state.players.filter(p => !p.isManager);
+            let bench = fieldablePlayers.filter(p => !currentStarters.includes(p.id));
+            let bhtml = bench.map(p => `
+                <div class="player-row" style="margin-bottom: 5px; cursor:pointer;" onclick="app.selectFormationPlayer('bench', '${p.id}')">
+                    <canvas id="fb-face-${p.id}" width="24" height="24" class="p-face"></canvas>
+                    <div>${p.displayName} <span style="font-size:0.7rem;color:#facc15">${p.mainPosition}</span></div>
+                </div>
+            `).join('');
+            content.innerHTML = `
+                <div style="display:flex; justify-content:space-between; align-items:center;">
+                    <h2>スタメン編成</h2>
+                    <select onchange="app.changeFormationType(this.value)" style="padding:5px; border-radius:5px;">
+                        <option value="4-4-2" ${type==='4-4-2'?'selected':''}>4-4-2</option>
+                        <option value="4-3-3" ${type==='4-3-3'?'selected':''}>4-3-3</option>
+                        <option value="3-5-2" ${type==='3-5-2'?'selected':''}>3-5-2</option>
+                    </select>
+                </div>
+                <div style="margin-bottom: 10px; color: var(--text-muted); font-size: 0.9rem;">
+                    選手やポジションを選択して入れ替えます。適性外の場所（前線・中盤・最終ライン）に置くと能力が下がります。
+                </div>
+                <div class="formation-container">
+                    <div class="pitch-area">
+                        <div class="pitch-lines"></div>
+                        <div class="pitch-slots" id="ui-pitch">
+                            ${phtml}
+                        </div>
+                    </div>
+                    <div class="bench-area" id="ui-bench">
+                        <h4 style="margin-bottom: 10px;">控え選手</h4>
+                        ${bhtml}
+                    </div>
+                </div>
+                <button class="btn" style="margin-top:15px; width:100%;" onclick="app.closeModal()">決定</button>
+            `;
+            // Draw faces
+            setTimeout(() => {
+                this.state.players.forEach(p => {
+                    p.drawFace(`f-face-${p.id}`);
+                    p.drawFace(`fb-face-${p.id}`);
+                });
+            }, 0);
+            
+            this.selectedFormationSlot = null;
+            this.selectedFormationPlayer = null;
+        }
+        getPosPenalty(player, row) {
+            // row 0-2 (FW), 3-6 (MF), 7-8 (DF), 9 (GK)
+            let cat = 'FW';
+            if(row >= 3 && row <= 6) cat = 'MF';
+            if(row >= 7 && row <= 8) cat = 'DF';
+            if(row === 9) cat = 'GK';
+            let pCat = 'FW';
+            if(player.mainPosition.includes('MF')) pCat = 'MF';
+            if(player.mainPosition.includes('B') && player.mainPosition !== 'SB') pCat = 'DF';
+            if(player.mainPosition === 'SB') pCat = 'DF';
+            if(player.mainPosition === 'GK') pCat = 'GK';
+            if(cat === 'GK' && pCat !== 'GK') return 0.2; // severe penalty for non-gk in gk
+            if(cat !== 'GK' && pCat === 'GK') return 0.3; 
+            if(cat !== pCat) return 0.8; // 20% penalty
+            return 1.0;
+        }
+        selectFormationPlayer(slotKey, playerId) {
+            // Simple swap logic
+            if(!this.selectedFormationSlot) {
+                this.selectedFormationSlot = { slotKey, playerId };
+                // Highlighting could be added here
+            } else {
+                // Execute Swap
+                let targetLoc1 = this.selectedFormationSlot.slotKey;
+                let targetId1 = this.selectedFormationSlot.playerId;
+                let targetLoc2 = slotKey;
+                let targetId2 = playerId;
+                // Remove both from starters
+                if(targetLoc1 !== 'bench') delete this.state.formation.starters[targetLoc1];
+                if(targetLoc2 !== 'bench') delete this.state.formation.starters[targetLoc2];
+                // Reassign
+                if(targetLoc1 !== 'bench' && targetId2) this.state.formation.starters[targetLoc1] = targetId2;
+                if(targetLoc2 !== 'bench' && targetId1) this.state.formation.starters[targetLoc2] = targetId1;
+                this.showFormation(); // re-render
+            }
+        }
+        startMatchModal() {
+            this.validateFormation();
+            let sq = this.state.board[0];
+            let tournament = sq.label;
+            
+            document.getElementById('modal-container').classList.remove('hidden');
+            let content = document.getElementById('modal-dynamic-content');
+            
+            // Opponent Generator
+            let oppNames = ['南高校', '北高校', '工業高校', '商業高校', '第一高校', '学園高校'];
+            let oppName = Utils.rndArr(oppNames);
+            let oppPref = Utils.rndArr(CONST.PREFECTURES);
+            
+            // Calc Team Power
+            let teamPower = 0;
+            let currentStarters = Object.keys(this.state.formation.starters);
+            currentStarters.forEach(k => {
+                let id = this.state.formation.starters[k];
+                let p = this.state.players.find(x => x.id === id);
+                if(p) {
+                    let row = parseInt(k.split('-')[0].replace('pos',''));
+                    let mult = this.getPosPenalty(p, row);
+                    teamPower += Math.floor(p.getStatTotal() * mult * (p.stamina/5 + 0.5));
+                }
+            });
+            // Opponent matches team power roughly based on tournament stage and rep (simplified)
+            let oppBasePower = (this.state.repLevel * 500) + 2000;
+            let oppPower = oppBasePower + Utils.rnd(-300, 500);
+            let myTeamLabel = `${this.state.prefecture} ${this.state.schoolName}`;
+            let oppTeamLabel = `${oppPref} ${oppName}`;
+            content.innerHTML = `
+                <h2>${tournament} 試合開始！</h2>
+                <div class="match-screen">
+                    <div class="scoreboard">
+                        <div class="team-name">${myTeamLabel}<br><span style="font-size:1rem;color:#aaa">総合力: ${teamPower}</span></div>
+                        <div class="score"><span id="match-score1">0</span> - <span id="match-score2">0</span></div>
+                        <div class="team-name">${oppTeamLabel}<br><span style="font-size:1rem;color:#aaa">総合力: ${oppPower}</span></div>
+                    </div>
+                    <div class="match-log-area" id="match-log">
+                        > 試合開始のホイッスルが鳴った！<br>
+                    </div>
+                </div>
+                <div id="goal-anim" class="goal-anim">GOAL!!</div>
+                <div id="win-anim" class="win-anim hidden">勝利！</div>
+                <button class="btn" id="match-close-btn" style="display:none; margin-top:15px; width:100%;" onclick="app.closeMatch(${teamPower > oppPower})">結果を受け入れる</button>
+            `;
+            this.simulateMatch(teamPower, oppPower, myTeamLabel, oppTeamLabel);
+        }
+        simulateMatch(p1, p2, n1, n2) {
+            let log = document.getElementById('match-log');
+            let s1 = 0, s2 = 0;
+            let min = 0;
+            let totalPower = p1 + p2;
+            let myWinProb = p1 / totalPower;
+            let tick = setInterval(() => {
+                min += Utils.rnd(7, 15);
+                if(min > 90) {
+                    clearInterval(tick);
+                    log.innerHTML += `> 試合終了のホイッスル！<br>`;
+                    log.scrollTop = log.scrollHeight;
+                    document.getElementById('match-close-btn').style.display = 'block';
+                    
+                    if(s1 > s2) {
+                        let win = document.getElementById('win-anim');
+                        win.classList.remove('hidden');
+                        win.style.animation = 'winFadeIn 1s forwards';
+                        this.addLog(`${n2}に ${s1}-${s2} で見事勝利した！評判が上がりそうだ！`, 'special');
+                        this.state.repLevel = Math.min(4, this.state.repLevel + 1);
+                    } else if (s1 < s2) {
+                        this.addLog(`${n2}に ${s1}-${s2} で敗北した…。`);
+                    } else {
+                        this.addLog(`${n2}と ${s1}-${s2} で引き分けた。(PK敗退)`);
+                    }
+                    return;
+                }
+                // Event chance
+                let eventRnd = Utils.rnd(1, 100);
+                if(eventRnd < 40) { // 40% chance of a shot event every tick
+                    let isMyShot = Math.random() < myWinProb;
+                    let scorer = isMyShot ? n1 : n2;
+                    let goalRnd = Utils.rnd(1, 100);
+                    
+                    log.innerHTML += `> ${min}分: ${scorer}のチャンス！<br>`;
+                    
+                    if(goalRnd < 35) { // 35% chance a shot goes in
+                        if(isMyShot) { s1++; document.getElementById('match-score1').innerText = s1; this.triggerGoalAnim(); }
+                        else { s2++; document.getElementById('match-score2').innerText = s2; }
+                        log.innerHTML += `> <strong style="color:var(--accent)">GOOOOOAL!!! ${scorer}が得点！</strong><br>`;
+                    } else {
+                        log.innerHTML += `> 惜しくも外れた！<br>`;
+                    }
+                } else {
+                    let desc = Utils.rndArr(['中盤での激しいボールの奪い合い！', 'パスを繋いで相手陣内に攻め込む。', '両チーム一歩も譲らない展開。']);
+                    log.innerHTML += `> ${min}分: ${desc}<br>`;
+                }
+                log.scrollTop = log.scrollHeight;
+            }, 600);
+        }
+        triggerGoalAnim() {
+            let el = document.getElementById('goal-anim');
+            el.style.animation = 'none';
+            void el.offsetWidth; // trigger reflow
+            el.style.animation = 'goalZoom 1.5s forwards';
+        }
+        closeMatch(won) {
+            this.closeModal();
+            // Reduce stamina for all starters
+            if(this.state.formation) {
+                Object.values(this.state.formation.starters).forEach(id => {
+                    let p = this.state.players.find(x => x.id === id);
+                    if(p) p.stamina = Math.max(0, p.stamina - 3);
+                });
+            }
+            this.updateUI();
+        }
+        showScoutModal() {
+            document.getElementById('modal-container').classList.remove('hidden');
+            let content = document.getElementById('modal-dynamic-content');
+            
+            // Available prefectures based on rep
+            let prefCount = 1 + this.state.repLevel * 5;
+            let availablePrefs = [this.state.prefecture];
+            while(availablePrefs.length < prefCount && CONST.PREFECTURES.length > availablePrefs.length) {
+                let p = Utils.rndArr(CONST.PREFECTURES);
+                if(!availablePrefs.includes(p)) availablePrefs.push(p);
+            }
+            let prefOptions = availablePrefs.map(p => `<option value="${p}">${p}</option>`).join('');
+            content.innerHTML = `
+                <h2>新入生スカウト</h2>
+                <div style="margin-bottom:15px; color:var(--text-muted);">
+                    評判が高いほど、遠くの都道府県へ行くことができ、スカウト成功率も上がります。
+                </div>
+                <div style="margin-bottom: 20px;">
+                    行き先を選択: <select id="scout-pref">${prefOptions}</select>
+                    <button class="btn btn-secondary" onclick="app.executeScoutSearch()">検索</button>
+                </div>
+                <div id="scout-results" class="scout-cards">
+                    <!-- Results here -->
+                </div>
+            `;
+        }
+        executeScoutSearch() {
+            let area = document.getElementById('scout-pref').value;
+            let res = document.getElementById('scout-results');
+            res.innerHTML = '';
+            
+            // Session specific cache to avoid re-generating the same area's scout pool
+            if(!this.sessionScoutPools) this.sessionScoutPools = {};
+            let poolKey = `${this.state.year}-${area}`;
+            
+            if(!this.sessionScoutPools[poolKey]) {
+                let pool = [];
+                let count = Utils.rnd(3, 5);
+                for(let i=0; i<count; i++) {
+                    // Check for pro cameo (5% chance per player)
+                    let isPro = Utils.rnd(1, 100) <= 5;
+                    let p;
+                    if(isPro) {
+                        let proData = Utils.rndArr(CONST.PRO_PLAYERS);
+                        p = new Player(0, [], false, proData);
+                    } else {
+                        p = new Player(0, []);
+                    }
+                    pool.push(p);
+                }
+                this.sessionScoutPools[poolKey] = pool;
+            }
+            
+            this.currentScoutCandidates = this.sessionScoutPools[poolKey];
+            
+            this.currentScoutCandidates.forEach((p, i) => {
+                // Obscure stats slightly randomly unless high rep
+                let blur = this.state.repLevel < 2 ? 'scout-hidden-stat' : '';
+                // Pro players are never hidden
+                if(p.isPro) blur = '';
+                
+                let phtml = `
+                    <div class="scout-card" onclick="app.attemptScout(${i})">
+                        <canvas id="scout-face-${p.id}" class="scout-face"></canvas>
+                        <div style="font-weight:bold; ${p.isPro ? 'color:#fbbf24;':''}">${p.lastName}</div>
+                        <div style="font-size:0.8rem; margin-bottom:5px;">${p.mainPosition}</div>
+                        <div class="stat-bar-container" style="width:100%;"><div class="stat-bar ${blur}" style="width:${p.stats.power}%"></div></div>
+                        <div style="font-size:0.7rem;">パワー</div>
+                        <div class="stat-bar-container" style="width:100%;"><div class="stat-bar ${blur}" style="width:${p.stats.speed}%"></div></div>
+                        <div style="font-size:0.7rem;">スピード</div>
+                        <button class="btn" style="margin-top:10px; font-size:0.8rem; padding:4px;">スカウト</button>
+                    </div>
+                `;
+                res.innerHTML += phtml;
+            });
+            setTimeout(() => {
+                this.currentScoutCandidates.forEach(p => p.drawFace(`scout-face-${p.id}`));
+            }, 0);
+        }
+        attemptScout(index) {
+            if(this.state.scoutCount >= 10) {
+                alert("今年のスカウト枠（10人）を使い切りました。");
+                return;
+            }
+            
+            let p = this.currentScoutCandidates[index];
+            this.state.scoutCount = (this.state.scoutCount || 0) + 1;
+            
+            // Success calculation: 50% base + repLevel * 10%
+            let successRate = 50 + (this.state.repLevel * 10);
+            if(Utils.rnd(1, 100) <= successRate) {
+                // Success
+                if(!this.state.scoutedPlayers) this.state.scoutedPlayers = [];
+                this.state.scoutedPlayers.push(p);
+                this.addLog(`【スカウト】${p.lastName}選手のスカウトに成功！来春入部予定です。`, 'special');
+                alert(`${p.lastName}選手のスカウトに成功しました！`);
+            } else {
+                this.addLog(`【スカウト】${p.lastName}選手には断られてしまった…。`);
+                alert("スカウトに失敗しました…。");
+            }
+            
+            this.closeModal();
+        }
+    }
+    const app = new GameApp();
+    window.onload = () => app.init();
+    </script>
+</body>
+</html>
